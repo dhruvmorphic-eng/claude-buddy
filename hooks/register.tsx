@@ -166,15 +166,19 @@ function afterResets(ls: readonly Limit[], now: number): Limit[] {
   return ls.map(l => (l.resetsAt && Date.parse(l.resetsAt) <= now ? { ...l, percentUsed: 0 } : l))
 }
 
-// Read the limits now, without waiting for a reply: on start, then every minute.
+// Claude Code only learns the limits from a reply, so a new chat starts with none.
+// Every chat saves its latest reading in the store; a new chat starts from that one,
+// and open chats pick up each other's readings once a minute.
 async function refreshLimits($: any) {
   try {
     const now = await $.clock.now()
     let next = await read($, limits)
-    try {
-      const u = await $.session.usage()
-      if (u?.rateLimits?.length) next = u.rateLimits
-    } catch {}
+    let own: Limit[] = []
+    try { own = (await $.session.usage())?.rateLimits ?? [] } catch {}
+    const shared = (await $.store.get('lastLimits')) as { at: number; limits: Limit[] } | undefined
+    // Every chat writes its readings to the store, so the store holds the newest one.
+    if (shared?.limits?.length) next = shared.limits
+    else if (own.length) next = own
     next = afterResets(next, now)
     const prev = await read($, limits)
     if (JSON.stringify(next) !== JSON.stringify(prev)) {
@@ -381,6 +385,7 @@ export const register: Register = on => {
   on('session.measure', async ($, e, next) => {
     const measuredAt = await $.clock.now()
     await update($, limits, () => afterResets(e.rateLimits, measuredAt))
+    if (e.rateLimits.length) await $.store.set('lastLimits', { at: measuredAt, limits: e.rateLimits })
     await update($, contextPercent, () => e.context.percent ?? null)
 
     const sent = await read($, notified)
