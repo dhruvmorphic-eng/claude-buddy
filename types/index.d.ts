@@ -11,7 +11,6 @@ declare module 'claude-code' {
       notified: string[]
       word: string
       frame: number
-      menuTick: number
     }
   }
 }
