@@ -89,6 +89,21 @@ function svg(m: Mood, isHot: boolean): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 13" shape-rendering="crispEdges"><style>${css}</style><g transform="translate(3 5)"><g class="all">${bubble}${dots}${sparkles}${sweat}<g class="arms">${rect(ARM_L, ORANGE)}${rect(ARM_R, ORANGE)}</g>${rect(BODY, ORANGE)}${eyes}<g class="la">${LEGS_A.map(p => rect(p, ORANGE)).join('')}</g><g class="lb">${LEGS_B.map(p => rect(p, ORANGE)).join('')}</g></g></g></svg>`
 }
 
+// ── pixel battery: what's left of the 5-hour limit ─────────────────────────
+function batteryCells(used: number): number {
+  return Math.max(0, Math.min(5, Math.ceil((100 - used) / 20)))
+}
+function batterySvg(used: number): string {
+  const left = batteryCells(used)
+  const fill = left <= 1 ? '#E5484D' : ORANGE
+  let cells = ''
+  for (let i = 0; i < 5; i++) {
+    cells += `<rect x="${2 + i * 3}" y="2" width="2" height="4" fill="${fill}" opacity="${i < left ? 1 : 0.18}"/>`
+  }
+  const blink = left <= 1 ? '<style>.b{animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:.35}}</style>' : ''
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 8" shape-rendering="crispEdges">${blink}<g class="b"><rect x="0.5" y="0.5" width="17" height="7" fill="none" stroke="${fill}" stroke-opacity=".7"/><rect x="18" y="2.5" width="1.5" height="3" fill="${fill}" fill-opacity=".7"/>${cells}</g></svg>`
+}
+
 // ── terminal frames: the same grid, two characters a pixel ────────────────
 function grid(m: Mood, f: number): string[][] {
   const W = 14
@@ -310,6 +325,7 @@ export const register: Register = on => {
     const ls = await read($, limits)
     const isHot = ls.some(l => l.percentUsed >= 80)
     const busyWord = await read($, word)
+    const fiveHour = ls.find(l => l.kind === 'five_hour')
     const { Box, Text, Svg } = $.ui.resolve(e) as any
 
     return (
@@ -320,6 +336,12 @@ export const register: Register = on => {
           <Text color={ORANGE}>▐▛█▜▌</Text>
         )}
         <Text>{shortMood(m, w, busyWord)}</Text>
+        <Box flexGrow={1} />
+        {fiveHour
+          ? Svg
+            ? <Svg source={batterySvg(fiveHour.percentUsed)} alt={`${100 - Math.round(fiveHour.percentUsed)}% of your 5-hour limit left`} width={30} />
+            : <Text color={batteryCells(fiveHour.percentUsed) <= 1 ? 'error' : ORANGE}>{'▮'.repeat(batteryCells(fiveHour.percentUsed)) + '▯'.repeat(5 - batteryCells(fiveHour.percentUsed))}</Text>
+          : null}
       </Box>
     )
   })

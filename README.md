@@ -12,6 +12,7 @@ A tiny animated pixel buddy that lives right above your prompt in Claude Code. (
 - **Pings you.** A native notification when Claude needs your permission or your reply, when a task that ran 10 seconds or longer finishes, and when your 5-hour or weekly limit crosses 50%, 80% or 95% (once per window).
 - **Shows your limits.** Run `/buddy` to see your 5-hour and weekly usage with reset countdowns. Limits appear after Claude's first reply, on subscription plans.
 - **Follows you around (macOS).** While Claude is working, waiting on you or just finished, a small Buddy floats over whatever app you're in, with a tiny speech bubble. Click it to jump back to Claude, drag it anywhere, right-click to hide it. It hides while Claude is in front and goes away when Claude closes.
+- **Pixel battery.** A tiny battery at the right end of the bar drains as you use your 5-hour limit, and blinks red when it is nearly empty.
 - **Bigger view.** Run `/buddy` to open a side pane with a large buddy, usage bars and context fill.
 
 Works in the Claude desktop app (animated SVG) and in the terminal (block-character frames).
