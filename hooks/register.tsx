@@ -226,6 +226,16 @@ async function companionCommand($: any, env: Record<string, string>, data: strin
   return [bin, statePath]
 }
 
+// Tiny 8-bit chirps (sounds/, made by scripts/make-sounds.py). /buddy mute turns them off.
+async function chirp($: any, name: 'done' | 'needs-you') {
+  try {
+    if (await $.store.get('muted')) return
+    await $.audio.play({ asset: `sounds/${name}.wav` })
+  } catch {
+    // no player here (a Windows or Linux terminal): stay quiet
+  }
+}
+
 async function startCompanion($: any) {
   try {
     const env: Record<string, string> = await $.process.hookEnv()
@@ -256,12 +266,20 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     void startCompanion($)
-    await $.command.register({ name: 'buddy', description: 'Open Buddy, or show / hide the floating Buddy', argumentHint: '[show | hide]' })
+    await $.command.register({ name: 'buddy', description: 'Open Buddy, show / hide the floating Buddy, or mute / unmute its sounds', argumentHint: '[show | hide | mute | unmute]' })
     return next(e)
   })
 
   on('command.run', { command: 'buddy' }, async ($, e) => {
     const arg = e.args.trim().toLowerCase()
+    if (arg === 'mute' || arg === 'unmute') {
+      await $.store.set('muted', arg === 'mute')
+      return {
+        text: arg === 'mute'
+          ? 'Buddy\'s sounds are off. Type /buddy unmute to turn them back on.'
+          : 'Buddy\'s sounds are on.',
+      }
+    }
     if (arg === 'show' || arg === 'hide') {
       const data = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
       if (!data) return { text: 'Could not find Buddy\'s data folder.' }
@@ -307,6 +325,7 @@ export const register: Register = on => {
           : w === 'input needed' ? 'Claude is waiting for your reply'
             : `Claude is waiting on you (${w ?? 'input'})`
       void $.ui.notify(text, { title: 'Buddy' }).catch(() => undefined)
+      if (prev !== 'waiting') void chirp($, 'needs-you')
     } else {
       await update($, waitingFor, () => null)
       if (prev === 'busy' || prev === 'waiting') {
@@ -317,6 +336,7 @@ export const register: Register = on => {
           const secs = Math.round(took / 1000)
           const dur = secs >= 60 ? `${Math.floor(secs / 60)}m ${secs % 60}s` : `${secs}s`
           void $.ui.notify(`Task finished in ${dur}`, { title: 'Buddy' }).catch(() => undefined)
+          void chirp($, 'done')
         }
         busySince = 0
         doneTimer?.cancel()

@@ -39,6 +39,7 @@ Press `y` when it asks to add the marketplace, then Enter.
 
 - **Shows what Claude is doing.** Chilling when idle. While Claude works it walks and cycles silly words every few seconds: *Flibbertigibbeting… Noodling… Moonwalking… Honking…* It hops with a "!" when Claude needs you, and sparkles when it's done.
 - **Pings you.** You get a notification when Claude needs your OK, when a longer task finishes, and when you hit 50%, 80% or 95% of a usage limit.
+- **Tiny sounds.** A soft 8-bit chirp when Claude needs you or finishes a longer task. `/buddy mute` turns them off, `/buddy unmute` brings them back.
 - **Pixel battery.** The battery on the right drains as you use your 5-hour limit, and blinks red when you're nearly out.
 - **Follows you around.** On Mac and Windows, a small Buddy floats over whatever app you're in while Claude works, so you know when to come back. Click it to jump to Claude, drag it to move it.
 - **`/buddy`** opens a bigger view with your usage and context.
