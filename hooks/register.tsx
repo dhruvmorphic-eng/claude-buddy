@@ -161,6 +161,29 @@ function shortMood(m: Mood, w: string | null, busyWord = 'Working'): string {
   return 'Chilling'
 }
 
+// A window whose reset time has passed is empty again, even before Claude's next reply says so.
+function afterResets(ls: readonly Limit[], now: number): Limit[] {
+  return ls.map(l => (l.resetsAt && Date.parse(l.resetsAt) <= now ? { ...l, percentUsed: 0 } : l))
+}
+
+// Read the limits now, without waiting for a reply: on start, then every minute.
+async function refreshLimits($: any) {
+  try {
+    const now = await $.clock.now()
+    let next = await read($, limits)
+    try {
+      const u = await $.session.usage()
+      if (u?.rateLimits?.length) next = u.rateLimits
+    } catch {}
+    next = afterResets(next, now)
+    const prev = await read($, limits)
+    if (JSON.stringify(next) !== JSON.stringify(prev)) {
+      await update($, limits, () => next)
+      await publish($)
+    }
+  } catch {}
+}
+
 // ── floating companion (macOS and Windows) ────────────────────────────────
 // macOS: the plugin builds companion/buddy.swift once into its data folder.
 // Windows: it runs companion/buddy.ps1 with the built-in Windows PowerShell.
@@ -263,9 +286,13 @@ export const register: Register = on => {
   let doneTimer: { cancel: () => void } | undefined
   let tick: { cancel: () => void } | undefined
   let wordTimer: { cancel: () => void } | undefined
+  let limitTimer: { cancel: () => void } | undefined
 
   on('session.start', async ($, e, next) => {
     void startCompanion($)
+    void refreshLimits($)
+    limitTimer?.cancel()
+    limitTimer = $.clock.every(60_000, () => void refreshLimits($))
     await $.command.register({ name: 'buddy', description: 'Open Buddy, show / hide the floating Buddy, or mute / unmute its sounds', argumentHint: '[show | hide | mute | unmute]' })
     return next(e)
   })
@@ -352,7 +379,8 @@ export const register: Register = on => {
   })
 
   on('session.measure', async ($, e, next) => {
-    await update($, limits, () => e.rateLimits)
+    const measuredAt = await $.clock.now()
+    await update($, limits, () => afterResets(e.rateLimits, measuredAt))
     await update($, contextPercent, () => e.context.percent ?? null)
 
     const sent = await read($, notified)
