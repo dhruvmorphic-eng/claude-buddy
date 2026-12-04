@@ -12,7 +12,9 @@ A tiny pixel buddy for Claude Code. It hangs out above your prompt, tells you wh
 claude plugin install pixel-buddy --marketplace dhruvmorphic-eng/claude-buddy
 ```
 
-That's it. Buddy shows up in your next Claude Code session, in the terminal and in the desktop app.
+That's it. Buddy shows up in your next Claude Code session.
+
+> **Works in Claude Code** (terminal, the desktop app's Code tab, VS Code and other editors). **Not in regular Claude chat** (claude.ai or the desktop app's Chat tab), which doesn't run plugins.
 
 <details>
 <summary>Other ways</summary>
