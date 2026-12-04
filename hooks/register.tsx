@@ -13,6 +13,10 @@ const contextPercent = atom({ plugin: 'pixel-buddy', key: 'contextPercent' } as 
 const notified = atom({ plugin: 'pixel-buddy', key: 'notified' } as const, [] as string[])
 const word = atom({ plugin: 'pixel-buddy', key: 'word' } as const, 'Working')
 const frame = atom({ plugin: 'pixel-buddy', key: 'frame' } as const, 0)
+// true once Buddy has sat idle for IDLE_NUDGE_MS: "Chilling" turns into "Let's get Clauding"
+const idleLong = atom({ plugin: 'pixel-buddy', key: 'idleLong' } as const, false)
+const IDLE_NUDGE_MS = 10_000
+const DONE_TEXT = "Claude's Plan"
 
 const WORKING_WORDS = [
   'Flibbertigibbeting',
@@ -161,16 +165,16 @@ function untilText(iso: string | undefined, now: number): string {
 
 function moodLine(m: Mood, w: string | null): string {
   if (m === 'busy') return 'Working on it…'
-  if (m === 'done') return 'All done!'
+  if (m === 'done') return DONE_TEXT
   if (m === 'waiting') return w === 'permission prompt' ? 'Needs your permission!' : w === 'input needed' ? 'Waiting for your reply' : `Waiting on you (${w ?? 'input'})`
   return 'Chilling. Give me something to do.'
 }
 
-function shortMood(m: Mood, w: string | null, busyWord = 'Working'): string {
+function shortMood(m: Mood, w: string | null, busyWord = 'Working', isIdleLong = false): string {
   if (m === 'busy') return `${busyWord}…`
-  if (m === 'done') return 'Done!'
+  if (m === 'done') return DONE_TEXT
   if (m === 'waiting') return w === 'permission prompt' ? 'Needs your OK' : 'Your turn'
-  return 'Chilling'
+  return isIdleLong ? "Let's get Clauding" : 'Chilling'
 }
 
 // A window whose reset time has passed is empty again, even before Claude's next reply says so.
@@ -198,6 +202,35 @@ async function refreshLimits($: any) {
       await publish($)
     }
   } catch {}
+}
+
+// ── mood changes ─────────────────────────────────────────────────────────
+let idleTimer: { cancel: () => void } | undefined
+let doneTimer: { cancel: () => void } | undefined
+let inTurn = false // Claude is still working (a mid-turn git push returns to busy, not idle)
+
+// Set the mood; idle starts the 10 s clock to "Let's get Clauding", anything else stops it.
+async function setMood($: any, m: Mood) {
+  await update($, mood, () => m)
+  idleTimer?.cancel()
+  idleTimer = undefined
+  await update($, idleLong, () => false)
+  if (m === 'idle') {
+    idleTimer = $.clock.after(IDLE_NUDGE_MS, () => {
+      void read($, mood).then(cur => (cur === 'idle' ? update($, idleLong, () => true) : undefined))
+    })
+  }
+}
+
+// Show "Claude's Plan" for a few seconds, then go back to idle (or busy, mid-turn).
+async function showDone($: any) {
+  await setMood($, 'done')
+  doneTimer?.cancel()
+  doneTimer = $.clock.after(8000, () => {
+    void read($, mood).then(async cur => {
+      if (cur === 'done') { await setMood($, inTurn ? 'busy' : 'idle'); await publish($) }
+    })
+  })
 }
 
 // ── floating companion (macOS and Windows) ────────────────────────────────
@@ -299,7 +332,6 @@ async function startCompanion($: any) {
 
 export const register: Register = on => {
   let busySince = 0
-  let doneTimer: { cancel: () => void } | undefined
   let tick: { cancel: () => void } | undefined
   let wordTimer: { cancel: () => void } | undefined
   let limitTimer: { cancel: () => void } | undefined
@@ -307,6 +339,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     void startCompanion($)
     void refreshLimits($)
+    if ((await read($, mood)) === 'idle') await setMood($, 'idle')
     limitTimer?.cancel()
     limitTimer = $.clock.every(60_000, () => void refreshLimits($))
     await $.command.register({ name: 'buddy', description: 'Open Buddy, show / hide the floating Buddy, or mute / unmute its sounds', argumentHint: '[show | hide | mute | unmute]' })
@@ -347,20 +380,21 @@ export const register: Register = on => {
     const now = await $.clock.now()
     const prev = await read($, mood)
 
+    inTurn = e.status === 'busy' || e.status === 'waiting'
     if (e.status === 'busy') {
       doneTimer?.cancel()
       if (prev !== 'busy' && prev !== 'waiting') busySince = now
       if (!wordTimer) {
         await update($, word, w => nextWord(w))
-        // a new silly word every 2.5 s while Claude works
+        // a new silly word every 1.7 s while Claude works
         wordTimer = $.clock.every(1700, () => {
           void update($, word, w => nextWord(w)).then(() => publish($))
         })
       }
-      await update($, mood, () => 'busy')
+      await setMood($, 'busy')
       await update($, waitingFor, () => null)
     } else if (e.status === 'waiting') {
-      await update($, mood, () => 'waiting')
+      await setMood($, 'waiting')
       await update($, waitingFor, () => e.waitingFor ?? null)
       const w = e.waitingFor
       const text =
@@ -371,9 +405,9 @@ export const register: Register = on => {
       if (prev !== 'waiting') void chirp($, 'needs-you')
     } else {
       await update($, waitingFor, () => null)
-      if (prev === 'busy' || prev === 'waiting') {
-        await update($, mood, () => 'done')
-        doneTimer?.cancel()
+      // busySince is still set when a git push already showed "Claude's Plan" mid-turn
+      if (prev === 'busy' || prev === 'waiting' || busySince) {
+        await showDone($)
         const took = busySince ? now - busySince : 0
         if (took >= DONE_NOTIFY_AFTER_MS) {
           const secs = Math.round(took / 1000)
@@ -382,16 +416,24 @@ export const register: Register = on => {
           void chirp($, 'done')
         }
         busySince = 0
-        doneTimer?.cancel()
-        doneTimer = $.clock.after(8000, () => {
-          void update($, mood, m => (m === 'done' ? 'idle' : m)).then(() => publish($))
-        })
       } else {
-        await update($, mood, () => 'idle')
+        await setMood($, 'idle')
       }
     }
     await publish($)
     return next(e)
+  })
+
+  // A git push that went through shows "Claude's Plan" too.
+  on('tool.call', async ($, e, next) => {
+    const ran = await next(e)
+    if (e.tool !== 'Bash') return ran
+    const r = ran as { deny?: unknown; isError?: boolean }
+    if (r.deny === undefined && r.isError !== true && /\bgit\s+push\b/.test(e.command)) {
+      await showDone($)
+      await publish($)
+    }
+    return ran
   })
 
   on('session.measure', async ($, e, next) => {
@@ -426,6 +468,7 @@ export const register: Register = on => {
     const ls = await read($, limits)
     const isHot = ls.some(l => l.percentUsed >= 80)
     const busyWord = await read($, word)
+    const isIdleLong = await read($, idleLong)
     const fiveHour = ls.find(l => l.kind === 'five_hour')
     const { Box, Text, Svg } = $.ui.resolve(e) as any
 
@@ -436,7 +479,7 @@ export const register: Register = on => {
         ) : (
           <Text color={ORANGE}>▐▛█▜▌</Text>
         )}
-        <Text>{shortMood(m, w, busyWord)}</Text>
+        <Text>{shortMood(m, w, busyWord, isIdleLong)}</Text>
         <Box flexGrow={1} />
         {fiveHour
           ? Svg
