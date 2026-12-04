@@ -387,7 +387,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="row" alignItems="center" gap={1}>
         {Svg ? (
-          <Svg source={svg(m, isHot)} alt={`Claude Buddy: ${moodLine(m, w)}`} width={30} />
+          <Svg source={svg(m, isHot)} alt={`Pixel Buddy: ${moodLine(m, w)}`} width={30} />
         ) : (
           <Text color={ORANGE}>▐▛█▜▌</Text>
         )}
@@ -453,7 +453,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" gap={1}>
         <Box alignItems="center">
-          <Svg source={svg(m, isHot)} alt={`Claude Buddy: ${moodLine(m, w)}`} width={180} />
+          <Svg source={svg(m, isHot)} alt={`Pixel Buddy: ${moodLine(m, w)}`} width={180} />
         </Box>
         <Text bold>{moodLine(m, w)}</Text>
         {usage(Progress, Text)}

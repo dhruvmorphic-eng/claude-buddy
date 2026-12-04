@@ -1,7 +1,24 @@
 {
   "name": "pixel-buddy",
-  "version": "0.1.0",
-  "description": "A tiny animated pixel buddy above your prompt: it reacts while Claude works, pings you when a session finishes or needs you, and shows your usage limits.",
+  "version": "0.2.0",
+  "description": "A tiny animated pixel buddy for Claude Code: shows what Claude is doing above your prompt, pings you (notification and a soft chirp) when Claude needs you or finishes, floats over other apps while Claude works on Mac and Windows, and drains a pixel battery as you use your 5-hour limit.",
+  "author": {
+    "name": "dhruvmorphic-eng",
+    "url": "https://github.com/dhruvmorphic-eng"
+  },
+  "homepage": "https://github.com/dhruvmorphic-eng/claude-buddy",
+  "repository": "https://github.com/dhruvmorphic-eng/claude-buddy",
   "license": "MIT",
+  "keywords": [
+    "mascot",
+    "pixel",
+    "notifications",
+    "usage",
+    "status"
+  ],
+  "icon": "./.claude-plugin/icon.png",
+  "network": {
+    "hosts": []
+  },
   "types": "./types/index.d.ts"
 }

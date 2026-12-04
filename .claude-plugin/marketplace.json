@@ -1,5 +1,12 @@
 {
   "name": "pixel-buddy-marketplace",
-  "owner": { "name": "dhruvmorphic-eng" },
-  "plugins": [{ "name": "pixel-buddy", "source": "./" }]
+  "owner": { "name": "dhruvmorphic-eng", "url": "https://github.com/dhruvmorphic-eng" },
+  "metadata": { "description": "Pixel Buddy: a tiny animated pixel buddy for Claude Code." },
+  "plugins": [
+    {
+      "name": "pixel-buddy",
+      "source": "./",
+      "description": "A tiny animated pixel buddy for Claude Code that shows what Claude is doing and pings you when it needs you or finishes."
+    }
+  ]
 }

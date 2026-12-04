@@ -1,4 +1,4 @@
-# Claude Buddy
+# Pixel Buddy for Claude Code
 
 A tiny pixel buddy for Claude Code. It hangs out above your prompt, tells you what Claude is up to, and pings you when Claude is done or needs you.
 
@@ -60,7 +60,7 @@ claude plugin uninstall pixel-buddy
 - The floating Buddy needs nothing installed system-wide. On **Mac** it builds itself from `companion/buddy.swift` the first time (about two seconds), using Apple's free command-line tools (`xcode-select --install` if you don't have them). On **Windows** it runs `companion/buddy.ps1` with the PowerShell that comes with Windows. The Windows version is new: if something looks off, open an issue. On **Linux** there's no floating Buddy; everything else works.
 - Usage limits appear after Claude's first reply, on Pro and Max plans.
 - Want different colours, words or timings? They're constants near the top of `hooks/register.tsx`.
-- The plugin is called `pixel-buddy`. Claude Buddy is a community project, not affiliated with Anthropic.
+- The plugin is called `pixel-buddy`. Pixel Buddy is a community project, not affiliated with Anthropic.
 
 ## License
 
