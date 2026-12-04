@@ -11,7 +11,19 @@ const waitingFor = atom({ plugin: 'pixel-buddy', key: 'waitingFor' } as const, n
 const limits = atom({ plugin: 'pixel-buddy', key: 'limits' } as const, [] as Limit[])
 const contextPercent = atom({ plugin: 'pixel-buddy', key: 'contextPercent' } as const, null as number | null)
 const notified = atom({ plugin: 'pixel-buddy', key: 'notified' } as const, [] as string[])
+const word = atom({ plugin: 'pixel-buddy', key: 'word' } as const, 'Working')
 const frame = atom({ plugin: 'pixel-buddy', key: 'frame' } as const, 0)
+
+const WORKING_WORDS = [
+  'Flibbertigibbeting',
+  'Booping',
+  'Noodling',
+  'Moonwalking',
+  'Clauding',
+  'Whatchamacalliting',
+  'Dilly-dallying',
+  'Honking',
+]
 
 const ORANGE = '#D97757'
 const EYE = '#1F1E1D'
@@ -122,8 +134,8 @@ function moodLine(m: Mood, w: string | null): string {
   return 'Chilling. Give me something to do.'
 }
 
-function shortMood(m: Mood, w: string | null): string {
-  if (m === 'busy') return 'Working…'
+function shortMood(m: Mood, w: string | null, busyWord = 'Working'): string {
+  if (m === 'busy') return `${busyWord}…`
   if (m === 'done') return 'Done!'
   if (m === 'waiting') return w === 'permission prompt' ? 'Needs your OK' : 'Your turn'
   return 'Chilling'
@@ -150,7 +162,11 @@ export const register: Register = on => {
 
     if (e.status === 'busy') {
       doneTimer?.cancel()
-      if (prev !== 'busy' && prev !== 'waiting') busySince = now
+      if (prev !== 'busy' && prev !== 'waiting') {
+        busySince = now
+        const pick = WORKING_WORDS[Math.floor(Math.random() * WORKING_WORDS.length)] ?? 'Working'
+        await update($, word, () => pick)
+      }
       await update($, mood, () => 'busy')
       await update($, waitingFor, () => null)
     } else if (e.status === 'waiting') {
@@ -213,6 +229,7 @@ export const register: Register = on => {
     const w = await read($, waitingFor)
     const ls = await read($, limits)
     const isHot = ls.some(l => l.percentUsed >= 80)
+    const busyWord = await read($, word)
     const { Box, Text, Svg } = $.ui.resolve(e) as any
 
     return (
@@ -222,7 +239,7 @@ export const register: Register = on => {
         ) : (
           <Text color={ORANGE}>▐▛█▜▌</Text>
         )}
-        <Text>{shortMood(m, w)}</Text>
+        <Text>{shortMood(m, w, busyWord)}</Text>
       </Box>
     )
   })

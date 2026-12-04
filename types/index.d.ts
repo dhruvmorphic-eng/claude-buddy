@@ -9,6 +9,7 @@ declare module 'claude-code' {
       limits: Limit[]
       contextPercent: number | null
       notified: string[]
+      word: string
       frame: number
     }
   }
