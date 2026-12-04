@@ -1,0 +1,5 @@
+{
+  "name": "pixel-buddy-marketplace",
+  "owner": { "name": "dhruvmorphic-eng" },
+  "plugins": [{ "name": "pixel-buddy", "source": "./" }]
+}

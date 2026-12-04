@@ -1,0 +1,7 @@
+{
+  "name": "pixel-buddy",
+  "version": "0.1.0",
+  "description": "A tiny animated pixel buddy above your prompt: it reacts while Claude works, pings you when a session finishes or needs you, and shows your usage limits.",
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
