@@ -45,7 +45,8 @@ Press `y` when it asks to add the marketplace, then Enter.
 
 ### Hide or bring back the floating Buddy
 
-- **Hide:** right-click it → **Hide for 1 hour** or **Hide**. Or type `/buddy hide`.
+- **Easiest:** point at Buddy's bar above the prompt. **Hide floating Buddy** / **Show floating Buddy** and **Usage** appear.
+- **Hide:** right-click the floating Buddy → **Hide for 1 hour** or **Hide**. Or type `/buddy hide`.
 - **Bring it back:** type `/buddy show` in Claude Code.
 
 ## Remove

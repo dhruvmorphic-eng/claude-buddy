@@ -13,6 +13,7 @@ const contextPercent = atom({ plugin: 'pixel-buddy', key: 'contextPercent' } as 
 const notified = atom({ plugin: 'pixel-buddy', key: 'notified' } as const, [] as string[])
 const word = atom({ plugin: 'pixel-buddy', key: 'word' } as const, 'Working')
 const frame = atom({ plugin: 'pixel-buddy', key: 'frame' } as const, 0)
+const menuTick = atom({ plugin: 'pixel-buddy', key: 'menuTick' } as const, 0)
 
 const WORKING_WORDS = [
   'Flibbertigibbeting',
@@ -226,6 +227,29 @@ async function companionCommand($: any, env: Record<string, string>, data: strin
   return [bin, statePath]
 }
 
+// The floating Buddy hides while "<state file>.hidden" says so: "forever",
+// or a unix time to hide until. The companion's right-click menu writes it too.
+async function hiddenFile($: any): Promise<string | undefined> {
+  const data = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
+  if (!data) return undefined
+  return `${data}/${stateFormat === 'lines' ? 'state.txt' : 'state.json'}.hidden`
+}
+async function floatHidden($: any): Promise<boolean> {
+  const f = await hiddenFile($).catch(() => undefined)
+  if (!f) return false
+  const v = String(await $.fs.read(f).catch(() => '')).trim()
+  if (!v) return false
+  if (v === 'forever') return true
+  const until = Number(v)
+  return Number.isFinite(until) && (await $.clock.now()) / 1000 < until
+}
+async function setFloatHidden($: any, hide: boolean): Promise<boolean> {
+  const f = await hiddenFile($)
+  if (!f) return false
+  await $.fs.write(f, hide ? 'forever' : '')
+  return true
+}
+
 async function startCompanion($: any) {
   try {
     const env: Record<string, string> = await $.process.hookEnv()
@@ -263,11 +287,8 @@ export const register: Register = on => {
   on('command.run', { command: 'buddy' }, async ($, e) => {
     const arg = e.args.trim().toLowerCase()
     if (arg === 'show' || arg === 'hide') {
-      const data = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
-      if (!data) return { text: 'Could not find Buddy\'s data folder.' }
-      // The floating Buddy reads this file (see companion/), on Mac and Windows.
-      const file = `${data}/${stateFormat === 'lines' ? 'state.txt' : 'state.json'}.hidden`
-      await $.fs.write(file, arg === 'hide' ? 'forever' : '')
+      if (!(await setFloatHidden($, arg === 'hide'))) return { text: 'Could not find Buddy\'s data folder.' }
+      await update($, menuTick, n => n + 1)
       return {
         text: arg === 'hide'
           ? 'Floating Buddy hidden. Type /buddy show to bring it back.'
@@ -362,10 +383,24 @@ export const register: Register = on => {
     const isHot = ls.some(l => l.percentUsed >= 80)
     const busyWord = await read($, word)
     const fiveHour = ls.find(l => l.kind === 'five_hour')
-    const { Box, Text, Svg } = $.ui.resolve(e) as any
+    const { Box, Text, Svg, Button } = $.ui.resolve(e) as any
+    await read($, menuTick) // redraw after a show/hide
+    const hidden = await floatHidden($)
+
+    // Point at the bar and Buddy's options appear (desktop and editors).
+    const options = e.surface === 'terminal' || e.surface === 'mobile' ? null : (
+      <Box flexDirection="row" alignItems="center" gap={1} display="none" hover={{ display: 'flex' }}>
+        <Button key="buddy-float" dimColor onPress={async () => {
+          await setFloatHidden($, !hidden)
+          await update($, menuTick, n => n + 1)
+          $.ui.toast(hidden ? 'Floating Buddy is back' : 'Floating Buddy hidden')
+        }}>{hidden ? 'Show floating Buddy' : 'Hide floating Buddy'}</Button>
+        <Button key="buddy-usage" dimColor onPress={() => $.ui.open({ id: PANE, title: 'Buddy' })}>Usage</Button>
+      </Box>
+    )
 
     return (
-      <Box flexDirection="row" alignItems="center" gap={1}>
+      <Box key="buddy-band" flexDirection="row" alignItems="center" gap={1}>
         {Svg ? (
           <Svg source={svg(m, isHot)} alt={`Claude Buddy: ${moodLine(m, w)}`} width={30} />
         ) : (
@@ -373,6 +408,7 @@ export const register: Register = on => {
         )}
         <Text>{shortMood(m, w, busyWord)}</Text>
         <Box flexGrow={1} />
+        {options}
         {fiveHour
           ? Svg
             ? <Svg source={batterySvg(fiveHour.percentUsed)} alt={`${100 - Math.round(fiveHour.percentUsed)}% of your 5-hour limit left`} width={30} />
