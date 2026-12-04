@@ -3,14 +3,14 @@
 A tiny animated pixel buddy that lives right above your prompt in Claude Code. (Plugin name: `pixel-buddy`. A community project, not affiliated with Anthropic.)
 
 ```
- ▐▛█▜▌  Working…   5h 31% ↻4h7m  ·  wk 10% ↻3d20h
+ ▐▛█▜▌  Working…
 ```
 
 ## What it does
 
 - **Reacts to your session.** It chills and blinks when idle, walks with "…" dots while Claude works, hops with a "!" when Claude needs you, and cheers with sparkles when a task is done. A sweat drop appears once a usage limit passes 80%.
 - **Pings you.** A native notification when Claude needs your permission or your reply, when a task that ran 10 seconds or longer finishes, and when your 5-hour or weekly limit crosses 50%, 80% or 95% (once per window).
-- **Shows your limits.** Your 5-hour and weekly usage with reset countdowns, right next to the buddy. Limits appear after Claude's first reply, on subscription plans.
+- **Shows your limits.** Run `/buddy` to see your 5-hour and weekly usage with reset countdowns. Limits appear after Claude's first reply, on subscription plans.
 - **Bigger view.** Run `/buddy` to open a side pane with a large buddy, usage bars and context fill.
 
 Works in the Claude desktop app (animated SVG) and in the terminal (block-character frames).

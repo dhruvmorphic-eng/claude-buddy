@@ -212,12 +212,7 @@ export const register: Register = on => {
     const m = await read($, mood)
     const w = await read($, waitingFor)
     const ls = await read($, limits)
-    const now = await $.clock.now()
     const isHot = ls.some(l => l.percentUsed >= 80)
-    const short: Record<string, string> = { five_hour: '5h', seven_day: 'wk', spend_limit: '$' }
-    const limitText = ls
-      .map(l => `${short[l.kind] ?? l.kind} ${Math.round(l.percentUsed)}%${untilText(l.resetsAt, now).replace(' · resets in ', ' ↻').replace(/(\d+)([dhm]) (\d+)/, '$1$2$3')}`)
-      .join('  ·  ')
     const { Box, Text, Svg } = $.ui.resolve(e) as any
 
     return (
@@ -228,7 +223,6 @@ export const register: Register = on => {
           <Text color={ORANGE}>▐▛█▜▌</Text>
         )}
         <Text>{shortMood(m, w)}</Text>
-        {limitText ? <Text dimColor>{limitText}</Text> : null}
       </Box>
     )
   })
