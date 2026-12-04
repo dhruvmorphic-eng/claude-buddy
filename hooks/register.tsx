@@ -161,10 +161,12 @@ function shortMood(m: Mood, w: string | null, busyWord = 'Working'): string {
   return 'Chilling'
 }
 
-// ── floating companion (macOS) ────────────────────────────────────────────
-// The plugin ships companion/buddy.swift, builds it once into its data folder,
-// and runs it while Claude is open. It floats over other apps while Claude works.
+// ── floating companion (macOS and Windows) ────────────────────────────────
+// macOS: the plugin builds companion/buddy.swift once into its data folder.
+// Windows: it runs companion/buddy.ps1 with the built-in Windows PowerShell.
+// Either floats over other apps while Claude works, and exits with Claude.
 let statePath: string | undefined
+let stateFormat: 'json' | 'lines' = 'json'
 
 async function publish($: any) {
   if (!statePath) return
@@ -176,6 +178,11 @@ async function publish($: any) {
     const ctx = await read($, contextPercent)
     const now = await $.clock.now()
     const line = m === 'busy' ? `${busyWord}…` : m === 'idle' ? '' : moodLine(m, w)
+    const isHot = ls.some(l => l.percentUsed >= 80)
+    if (stateFormat === 'lines') {
+      await $.fs.write(statePath, `${m}\n${isHot ? 1 : 0}\n${line}\n`)
+      return
+    }
     const state = {
       mood: m,
       line,
@@ -188,33 +195,50 @@ async function publish($: any) {
   }
 }
 
+// What to run for the floating buddy on this machine, or undefined where it can't run.
+async function companionCommand($: any, env: Record<string, string>, data: string): Promise<string[] | undefined> {
+  const root: string = $.plugin.root
+  if ((await $.env.get('OS')) === 'Windows_NT') {
+    stateFormat = 'lines'
+    statePath = `${data}/state.txt`
+    const ps1 = `${root}/companion/buddy.ps1`
+    return ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden',
+      '-File', ps1, statePath, env.CLAUDE_PID ?? '0']
+  }
+
+  const os = await $.process.run(['uname']).catch(() => undefined)
+  if (os?.stdout.trim() !== 'Darwin') return undefined
+  const src = `${root}/companion/buddy.swift`
+  const bin = `${data}/buddy`
+  const stamp = `${data}/buddy.built-from.swift`
+  const source: string = await $.fs.read(src)
+  const built: string = await $.fs.read(stamp).catch(() => '')
+  if (built !== source) {
+    const r = await $.process.run(['/usr/bin/swiftc', '-O', '-swift-version', '5', src, '-o', bin], { timeoutMs: 300_000 })
+    if (r.exitCode !== 0) {
+      $.ui.log(`pixel-buddy: floating buddy not built (needs Xcode command-line tools): ${r.stderr.slice(0, 400)}`, { to: 'debug' })
+      return undefined
+    }
+    await $.fs.write(stamp, source)
+  }
+  stateFormat = 'json'
+  statePath = `${data}/state.json`
+  return [bin, statePath]
+}
+
 async function startCompanion($: any) {
   try {
-    const os = await $.process.run(['uname'])
-    if (os.stdout.trim() !== 'Darwin') return
     const env: Record<string, string> = await $.process.hookEnv()
     const data = env.CLAUDE_PLUGIN_DATA
     if (!data) return
-    const src = `${$.plugin.root}/companion/buddy.swift`
-    const bin = `${data}/buddy`
-    const stamp = `${data}/buddy.built-from.swift`
-    const source: string = await $.fs.read(src)
-    const built: string = await $.fs.read(stamp).catch(() => '')
-    if (built !== source) {
-      const r = await $.process.run(['/usr/bin/swiftc', '-O', '-swift-version', '5', src, '-o', bin], { timeoutMs: 300_000 })
-      if (r.exitCode !== 0) {
-        $.ui.log(`pixel-buddy: floating buddy not built (needs Xcode command-line tools): ${r.stderr.slice(0, 400)}`, { to: 'debug' })
-        return
-      }
-      await $.fs.write(stamp, source)
-    }
-    statePath = `${data}/state.json`
+    const argv = await companionCommand($, env, data)
+    if (!argv) return
     await publish($)
 
     // Keep one buddy alive while Claude runs. Several sessions share it; a
     // second copy exits at once and is retried in case the first one goes.
     for (;;) {
-      const it = $.process.spawn({ argv: [bin, statePath] })[Symbol.asyncIterator]()
+      const it = $.process.spawn({ argv })[Symbol.asyncIterator]()
       let r = await it.next()
       while (!r.done) r = await it.next()
       if (r.value?.code === 3) return // "Hide Buddy until Claude restarts"
