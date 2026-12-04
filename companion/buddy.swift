@@ -119,49 +119,31 @@ final class BuddyView: NSView {
             rect(12.5, -1 + CGFloat(f % 10) * 0.3, 1, 1.4, sky.withAlphaComponent(1 - CGFloat(f % 10) / 12))
         }
 
-        drawBubble(above: baseY - px * 3)
+        drawBubble(above: baseY - px * 3, centerX: baseX + cw / 2)
     }
 
-    func drawBubble(above creatureTop: CGFloat) {
-        var lines: [(String, NSColor, Bool)] = [(state.line, .labelColor, true)]
-        if hovering {
-            for l in state.limits {
-                let pct = Int(l.percent.rounded())
-                let bar = String(repeating: "▰", count: min(10, pct / 10)) + String(repeating: "▱", count: max(0, 10 - pct / 10))
-                let tail = (l.resets ?? "").isEmpty ? "" : " · \(l.resets!)"
-                lines.append(("\(l.label.replacingOccurrences(of: " limit", with: ""))  \(bar) \(pct)%\(tail)", .secondaryLabelColor, false))
-            }
-            if let c = state.context { lines.append(("Context  \(Int(c.rounded()))%", .secondaryLabelColor, false)) }
-        }
-        let attrs = lines.filter { !$0.0.isEmpty }.map { text, color, bold in
-            NSAttributedString(string: text, attributes: [
-                .font: bold ? NSFont.systemFont(ofSize: 12, weight: .semibold) : NSFont.monospacedSystemFont(ofSize: 10.5, weight: .regular),
-                .foregroundColor: color,
-            ])
-        }
-        if attrs.isEmpty { return }
-        let w = min(bounds.width - 8, (attrs.map { $0.size().width }.max() ?? 0) + 20)
-        let h = attrs.reduce(0) { $0 + $1.size().height + 2 } + 10
-        let x = (bounds.width - w) / 2
-        let y = max(2, creatureTop - h - 8)
-        let box = NSRect(x: x, y: y, width: w, height: h)
+    // One short line in a small pill above Buddy. Nothing else.
+    func drawBubble(above creatureTop: CGFloat, centerX: CGFloat) {
+        let text = state.line
+        if text.isEmpty { return }
+        let a = NSAttributedString(string: text, attributes: [
+            .font: NSFont.systemFont(ofSize: 12, weight: .medium),
+            .foregroundColor: NSColor.labelColor,
+        ])
+        let size = a.size()
+        let w = min(bounds.width - 8, size.width + 20)
+        let h = size.height + 8
+        let x = min(max(4, centerX - w / 2), bounds.width - w - 4)
+        let box = NSRect(x: x, y: max(2, creatureTop - h - 6), width: w, height: h)
 
         NSGraphicsContext.current?.cgContext.setShouldAntialias(true)
-        let path = NSBezierPath(roundedRect: box, xRadius: 9, yRadius: 9)
-        path.move(to: NSPoint(x: bounds.width / 2 - 6, y: box.maxY))
-        path.line(to: NSPoint(x: bounds.width / 2, y: box.maxY + 6))
-        path.line(to: NSPoint(x: bounds.width / 2 + 6, y: box.maxY))
-        NSColor.windowBackgroundColor.withAlphaComponent(0.96).setFill()
-        path.fill()
+        let pill = NSBezierPath(roundedRect: box, xRadius: h / 2, yRadius: h / 2)
+        NSColor.windowBackgroundColor.withAlphaComponent(0.92).setFill()
+        pill.fill()
         (state.mood == "waiting" ? orange : NSColor.separatorColor).setStroke()
-        path.lineWidth = state.mood == "waiting" ? 1.5 : 1
-        path.stroke()
-
-        var ty = box.minY + 5
-        for a in attrs {
-            a.draw(at: NSPoint(x: box.minX + 10, y: ty))
-            ty += a.size().height + 2
-        }
+        pill.lineWidth = state.mood == "waiting" ? 1.5 : 0.5
+        pill.stroke()
+        a.draw(at: NSPoint(x: box.midX - size.width / 2, y: box.minY + 4))
     }
 
     // Drag to move, click to jump to Claude, right-click to hide.
