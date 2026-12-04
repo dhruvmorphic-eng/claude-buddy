@@ -1,49 +1,58 @@
 # Claude Buddy
 
-A tiny animated pixel buddy that lives right above your prompt in Claude Code. (Plugin name: `pixel-buddy`. A community project, not affiliated with Anthropic.)
+A tiny pixel buddy for Claude Code. It hangs out above your prompt, tells you what Claude is up to, and pings you when Claude is done or needs you.
 
-```
- ▐▛█▜▌  Moonwalking…
-```
-
-## What it does
-
-- **Reacts to your session.** It chills and blinks when idle, walks with "…" dots while Claude works (Flibbertigibbeting…, Noodling…, Moonwalking…, Honking…), hops with a "!" when Claude needs you, and cheers with sparkles when a task is done. A sweat drop appears once a usage limit passes 80%.
-- **Pings you.** A native notification when Claude needs your permission or your reply, when a task that ran 10 seconds or longer finishes, and when your 5-hour or weekly limit crosses 50%, 80% or 95% (once per window).
-- **Shows your limits.** Run `/buddy` to see your 5-hour and weekly usage with reset countdowns. Limits appear after Claude's first reply, on subscription plans.
-- **Follows you around (macOS and Windows).** While Claude is working, waiting on you or just finished, a small Buddy floats over whatever app you're in, with a tiny speech bubble. Click it to jump back to Claude, drag it anywhere, right-click to hide it. It hides while Claude is in front and goes away when Claude closes.
-- **Pixel battery.** A tiny battery at the right end of the bar drains as you use your 5-hour limit, and blinks red when it is nearly empty.
-- **Bigger view.** Run `/buddy` to open a side pane with a large buddy, usage bars and context fill.
-
-Works in the Claude desktop app (animated SVG) and in the terminal (block-character frames).
-
-The floating Buddy needs nothing installed system-wide:
-
-- **macOS:** built from source on first run (`companion/buddy.swift`, about two seconds) into the plugin's own data folder. Needs Apple's command-line developer tools (`xcode-select --install`).
-- **Windows:** runs `companion/buddy.ps1` with the Windows PowerShell that ships with Windows. *New and not yet tested on a real Windows machine; reports welcome.*
-- **Linux:** no floating Buddy; everything else works.
+<img src="assets/bar.png" width="560" alt="Buddy above the prompt: Moonwalking…, Needs your OK, Done!, with a pixel battery on the right">
 
 ## Install
 
-At the prompt of a Claude Code terminal session:
+**Copy this into your terminal:**
+
+```bash
+claude plugin install pixel-buddy --marketplace dhruvmorphic-eng/claude-buddy
+```
+
+That's it. Buddy shows up in your next Claude Code session, in the terminal and in the desktop app.
+
+<details>
+<summary>Other ways</summary>
+
+**Inside a Claude Code session**, type:
 
 ```
 /plugin install pixel-buddy --marketplace dhruvmorphic-eng/claude-buddy
 ```
 
-Answer `y` to add the marketplace, then pick a scope.
+Press `y` when it asks to add the marketplace, then Enter.
 
-From a shell:
+**In the Claude desktop app**, click **+** next to the prompt box → **Plugins** → **Add marketplace** → paste `dhruvmorphic-eng/claude-buddy` → **Add plugin**.
 
+**Or just ask Claude:** "install the pixel-buddy plugin from dhruvmorphic-eng/claude-buddy".
+
+</details>
+
+## What it does
+
+<img src="assets/moods.png" width="600" alt="Buddy's moods: chilling, working, needs you, done, and sweating when a limit passes 80%">
+
+- **Shows what Claude is doing.** Chilling when idle. While Claude works it walks and cycles silly words every few seconds: *Flibbertigibbeting… Noodling… Moonwalking… Honking…* It hops with a "!" when Claude needs you, and sparkles when it's done.
+- **Pings you.** You get a notification when Claude needs your OK, when a longer task finishes, and when you hit 50%, 80% or 95% of a usage limit.
+- **Pixel battery.** The battery on the right drains as you use your 5-hour limit, and blinks red when you're nearly out.
+- **Follows you around.** On Mac and Windows, a small Buddy floats over whatever app you're in while Claude works, so you know when to come back. Click it to jump to Claude.
+- **`/buddy`** opens a bigger view with your usage and context.
+
+## Remove
+
+```bash
+claude plugin uninstall pixel-buddy
 ```
-claude plugin install pixel-buddy --marketplace dhruvmorphic-eng/claude-buddy
-```
 
-In the Claude desktop app, where `/plugin` does not run: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `dhruvmorphic-eng/claude-buddy`, then **Add plugin**.
+## Notes
 
-## Tweaking
-
-Colours, animation timings and the notification thresholds are constants near the top of `hooks/register.tsx`.
+- The floating Buddy needs nothing installed system-wide. On **Mac** it builds itself from `companion/buddy.swift` the first time (about two seconds), using Apple's free command-line tools (`xcode-select --install` if you don't have them). On **Windows** it runs `companion/buddy.ps1` with the PowerShell that comes with Windows. The Windows version is new: if something looks off, open an issue. On **Linux** there's no floating Buddy; everything else works.
+- Usage limits appear after Claude's first reply, on Pro and Max plans.
+- Want different colours, words or timings? They're constants near the top of `hooks/register.tsx`.
+- The plugin is called `pixel-buddy`. Claude Buddy is a community project, not affiliated with Anthropic.
 
 ## License
 
