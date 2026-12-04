@@ -11,9 +11,12 @@ A tiny animated pixel buddy that lives right above your prompt in Claude Code. (
 - **Reacts to your session.** It chills and blinks when idle, walks with "…" dots while Claude works (Flibbertigibbeting…, Noodling…, Moonwalking…, Honking…), hops with a "!" when Claude needs you, and cheers with sparkles when a task is done. A sweat drop appears once a usage limit passes 80%.
 - **Pings you.** A native notification when Claude needs your permission or your reply, when a task that ran 10 seconds or longer finishes, and when your 5-hour or weekly limit crosses 50%, 80% or 95% (once per window).
 - **Shows your limits.** Run `/buddy` to see your 5-hour and weekly usage with reset countdowns. Limits appear after Claude's first reply, on subscription plans.
+- **Follows you around (macOS).** While Claude is working, waiting on you or just finished, a small Buddy floats over whatever app you're in, with a speech bubble. Hover it for your limits, click it to jump back to Claude, drag it anywhere, right-click to hide it. It hides while Claude is in front and goes away when Claude closes.
 - **Bigger view.** Run `/buddy` to open a side pane with a large buddy, usage bars and context fill.
 
 Works in the Claude desktop app (animated SVG) and in the terminal (block-character frames).
+
+The floating Buddy is built from source on first run (`companion/buddy.swift`, about two seconds) into the plugin's own data folder. Nothing is installed system-wide. It needs Apple's command-line developer tools (`xcode-select --install`); without them, or on Windows and Linux, everything else still works.
 
 ## Install
 

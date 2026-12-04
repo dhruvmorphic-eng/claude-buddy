@@ -25,6 +25,11 @@ const WORKING_WORDS = [
   'Honking',
 ]
 
+function nextWord(current: string): string {
+  const others = WORKING_WORDS.filter(w => w !== current)
+  return others[Math.floor(Math.random() * others.length)] ?? 'Working'
+}
+
 const ORANGE = '#D97757'
 const EYE = '#1F1E1D'
 const THRESHOLDS = [50, 80, 95]
@@ -141,12 +146,78 @@ function shortMood(m: Mood, w: string | null, busyWord = 'Working'): string {
   return 'Chilling'
 }
 
+// ── floating companion (macOS) ────────────────────────────────────────────
+// The plugin ships companion/buddy.swift, builds it once into its data folder,
+// and runs it while Claude is open. It floats over other apps while Claude works.
+let statePath: string | undefined
+
+async function publish($: any) {
+  if (!statePath) return
+  try {
+    const m = await read($, mood)
+    const w = await read($, waitingFor)
+    const busyWord = await read($, word)
+    const ls = await read($, limits)
+    const ctx = await read($, contextPercent)
+    const now = await $.clock.now()
+    const line = m === 'busy' ? `${busyWord}…` : m === 'idle' ? '' : moodLine(m, w)
+    const state = {
+      mood: m,
+      line,
+      limits: ls.map(l => ({ label: kindName(l.kind), percent: l.percentUsed, resets: untilText(l.resetsAt, now).replace(' · ', '') })),
+      context: ctx,
+    }
+    await $.fs.write(statePath, JSON.stringify(state))
+  } catch {
+    // the companion is optional; never break the session over it
+  }
+}
+
+async function startCompanion($: any) {
+  try {
+    const os = await $.process.run(['uname'])
+    if (os.stdout.trim() !== 'Darwin') return
+    const env: Record<string, string> = await $.process.hookEnv()
+    const data = env.CLAUDE_PLUGIN_DATA
+    if (!data) return
+    const src = `${$.plugin.root}/companion/buddy.swift`
+    const bin = `${data}/buddy`
+    const stamp = `${data}/buddy.built-from.swift`
+    const source: string = await $.fs.read(src)
+    const built: string = await $.fs.read(stamp).catch(() => '')
+    if (built !== source) {
+      const r = await $.process.run(['/usr/bin/swiftc', '-O', '-swift-version', '5', src, '-o', bin], { timeoutMs: 300_000 })
+      if (r.exitCode !== 0) {
+        $.ui.log(`pixel-buddy: floating buddy not built (needs Xcode command-line tools): ${r.stderr.slice(0, 400)}`, { to: 'debug' })
+        return
+      }
+      await $.fs.write(stamp, source)
+    }
+    statePath = `${data}/state.json`
+    await publish($)
+
+    // Keep one buddy alive while Claude runs. Several sessions share it; a
+    // second copy exits at once and is retried in case the first one goes.
+    for (;;) {
+      const it = $.process.spawn({ argv: [bin, statePath] })[Symbol.asyncIterator]()
+      let r = await it.next()
+      while (!r.done) r = await it.next()
+      if (r.value?.code === 3) return // "Hide Buddy until Claude restarts"
+      await $.clock.sleep(30_000)
+    }
+  } catch {
+    // unloaded, or the platform can't run it
+  }
+}
+
 export const register: Register = on => {
   let busySince = 0
   let doneTimer: { cancel: () => void } | undefined
   let tick: { cancel: () => void } | undefined
+  let wordTimer: { cancel: () => void } | undefined
 
   on('session.start', async ($, e, next) => {
+    void startCompanion($)
     await $.command.register({ name: 'buddy', description: 'Open the Claude Buddy pane' })
     return next(e)
   })
@@ -157,15 +228,22 @@ export const register: Register = on => {
   })
 
   on('session.state', async ($, e, next) => {
+    if (e.status !== 'busy') {
+      wordTimer?.cancel()
+      wordTimer = undefined
+    }
     const now = await $.clock.now()
     const prev = await read($, mood)
 
     if (e.status === 'busy') {
       doneTimer?.cancel()
-      if (prev !== 'busy' && prev !== 'waiting') {
-        busySince = now
-        const pick = WORKING_WORDS[Math.floor(Math.random() * WORKING_WORDS.length)] ?? 'Working'
-        await update($, word, () => pick)
+      if (prev !== 'busy' && prev !== 'waiting') busySince = now
+      if (!wordTimer) {
+        await update($, word, w => nextWord(w))
+        // a new silly word every 2.5 s while Claude works
+        wordTimer = $.clock.every(2500, () => {
+          void update($, word, w => nextWord(w)).then(() => publish($))
+        })
       }
       await update($, mood, () => 'busy')
       await update($, waitingFor, () => null)
@@ -192,12 +270,13 @@ export const register: Register = on => {
         busySince = 0
         doneTimer?.cancel()
         doneTimer = $.clock.after(8000, () => {
-          void update($, mood, m => (m === 'done' ? 'idle' : m))
+          void update($, mood, m => (m === 'done' ? 'idle' : m)).then(() => publish($))
         })
       } else {
         await update($, mood, () => 'idle')
       }
     }
+    await publish($)
     return next(e)
   })
 
@@ -219,6 +298,7 @@ export const register: Register = on => {
         .catch(() => undefined)
     }
     if (fresh.length) await update($, notified, list => [...list, ...fresh].slice(-50))
+    await publish($)
     return next(e)
   })
 
