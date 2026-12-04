@@ -22,6 +22,18 @@ guard args.count >= 2 else { FileHandle.standardError.write("usage: buddy <state
 let statePath = args[1]
 let claudeBundle = "com.anthropic.claudefordesktop"
 
+// Hiding: "<state>.hidden" holds "forever" or a unix time to hide until.
+// The plugin's /buddy show and /buddy hide write the same file.
+let hiddenPath = statePath + ".hidden"
+func isHidden() -> Bool {
+    guard let d = FileManager.default.contents(atPath: hiddenPath),
+          let s = String(data: d, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return false }
+    if s == "forever" { return true }
+    if let until = Double(s) { return Date().timeIntervalSince1970 < until }
+    return false
+}
+func setHidden(_ value: String) { try? value.write(toFile: hiddenPath, atomically: true, encoding: .utf8) }
+
 let orange = NSColor(srgbRed: 0xD9/255, green: 0x77/255, blue: 0x57/255, alpha: 1)
 let eyeColor = NSColor(srgbRed: 0x1F/255, green: 0x1E/255, blue: 0x1D/255, alpha: 1)
 let gold = NSColor(srgbRed: 0xF2/255, green: 0xC9/255, blue: 0x4C/255, alpha: 1)
@@ -167,7 +179,8 @@ final class BuddyView: NSView {
         let menu = NSMenu()
         menu.addItem(withTitle: "Open Claude", action: #selector(openClaude), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Hide Buddy until Claude restarts", action: #selector(hideForGood), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Hide for 1 hour", action: #selector(hideHour), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Hide (type /buddy show to bring back)", action: #selector(hideForGood), keyEquivalent: "").target = self
         NSMenu.popUpContextMenu(menu, with: event, for: self)
     }
     @objc func openClaude() {
@@ -175,7 +188,8 @@ final class BuddyView: NSView {
             NSWorkspace.shared.openApplication(at: url, configuration: .init())
         }
     }
-    @objc func hideForGood() { exit(3) }
+    @objc func hideHour() { setHidden(String(Int(Date().timeIntervalSince1970) + 3600)); window?.orderOut(nil) }
+    @objc func hideForGood() { setHidden("forever"); window?.orderOut(nil) }
 }
 
 // MARK: - Snapshot mode, for checking the drawing without a window
@@ -238,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Shown only while Claude has something going on and you're in another app.
     func updateVisibility() {
-        let show = !claudeInFront && view.state.mood != "idle"
+        let show = !claudeInFront && view.state.mood != "idle" && !isHidden()
         if show { if !panel.isVisible { panel.orderFrontRegardless() } } else if panel.isVisible { panel.orderOut(nil) }
     }
 
@@ -246,7 +260,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if getppid() != parentAtStart { exit(0) } // Claude went away
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: statePath),
               let mtime = attrs[.modificationDate] as? Date else { return }
-        if mtime == lastMTime { return }
+        if mtime == lastMTime { updateVisibility(); return } // also picks up /buddy show and hide
         lastMTime = mtime
         if let s = loadState() {
             view.state = s

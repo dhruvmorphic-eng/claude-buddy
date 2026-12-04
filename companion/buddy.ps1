@@ -47,6 +47,7 @@ public class PixelBuddyForm : Form
     string mood = "idle";
     string text = "";
     bool hot = false;
+    bool hiddenCache = false;
     DateTime lastWrite = DateTime.MinValue;
     int frame = 0;
     float walkX = 0f;
@@ -75,7 +76,8 @@ public class PixelBuddyForm : Form
 
         ContextMenuStrip menu = new ContextMenuStrip();
         menu.Items.Add("Open Claude", null, delegate { OpenClaude(); });
-        menu.Items.Add("Hide Buddy until Claude restarts", null, delegate { Environment.Exit(3); });
+        menu.Items.Add("Hide for 1 hour", null, delegate { SetHidden(DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds().ToString()); Hide(); });
+        menu.Items.Add("Hide (type /buddy show to bring back)", null, delegate { SetHidden("forever"); Hide(); });
         ContextMenuStrip = menu;
 
         Timer timer = new Timer();
@@ -100,7 +102,7 @@ public class PixelBuddyForm : Form
     void OnTick()
     {
         frame++;
-        if (frame % 3 == 0) Reload();
+        if (frame % 3 == 0) { Reload(); hiddenCache = IsHidden(); }
         if (frame % 30 == 0) CheckClaudeAlive();
         if (mood == "busy")
         {
@@ -153,9 +155,33 @@ public class PixelBuddyForm : Form
         catch { return false; }
     }
 
+    // Hiding: "<state>.hidden" holds "forever" or a unix time to hide until.
+    // The plugin's /buddy show and /buddy hide write the same file.
+    bool IsHidden()
+    {
+        try
+        {
+            string path = statePath + ".hidden";
+            if (!File.Exists(path)) return false;
+            string s = File.ReadAllText(path).Trim();
+            if (s.Length == 0) return false;
+            if (s == "forever") return true;
+            long until;
+            if (long.TryParse(s, out until)) return DateTimeOffset.UtcNow.ToUnixTimeSeconds() < until;
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return false;
+    }
+
+    void SetHidden(string value)
+    {
+        try { File.WriteAllText(statePath + ".hidden", value); } catch { }
+    }
+
     void UpdateVisibility()
     {
-        bool show = mood != "idle" && !ClaudeInFront();
+        bool show = mood != "idle" && !hiddenCache && !ClaudeInFront();
         if (show && !Visible) { Show(); TopMost = true; }
         else if (!show && Visible) Hide();
     }

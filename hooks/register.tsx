@@ -241,7 +241,6 @@ async function startCompanion($: any) {
       const it = $.process.spawn({ argv })[Symbol.asyncIterator]()
       let r = await it.next()
       while (!r.done) r = await it.next()
-      if (r.value?.code === 3) return // "Hide Buddy until Claude restarts"
       await $.clock.sleep(30_000)
     }
   } catch {
@@ -257,13 +256,26 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     void startCompanion($)
-    await $.command.register({ name: 'buddy', description: 'Open the Claude Buddy pane' })
+    await $.command.register({ name: 'buddy', description: 'Open Buddy, or show / hide the floating Buddy', argumentHint: '[show | hide]' })
     return next(e)
   })
 
-  on('command.run', { command: 'buddy' }, async $ => {
+  on('command.run', { command: 'buddy' }, async ($, e) => {
+    const arg = e.args.trim().toLowerCase()
+    if (arg === 'show' || arg === 'hide') {
+      const data = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
+      if (!data) return { text: 'Could not find Buddy\'s data folder.' }
+      // The floating Buddy reads this file (see companion/), on Mac and Windows.
+      const file = `${data}/${stateFormat === 'lines' ? 'state.txt' : 'state.json'}.hidden`
+      await $.fs.write(file, arg === 'hide' ? 'forever' : '')
+      return {
+        text: arg === 'hide'
+          ? 'Floating Buddy hidden. Type /buddy show to bring it back.'
+          : 'Floating Buddy is back. It shows up over other apps while Claude works.',
+      }
+    }
     await $.ui.open({ id: PANE, title: 'Buddy' })
-    return { text: 'Buddy is here.' }
+    return { text: 'Buddy is here. Type /buddy hide or /buddy show for the floating Buddy.' }
   })
 
   on('session.state', async ($, e, next) => {
