@@ -1,6 +1,6 @@
 {
   "name": "pixel-buddy",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "A tiny animated pixel buddy for Claude Code: shows what Claude is doing above your prompt, pings you (notification and a soft chirp) when Claude needs you or finishes, floats over other apps while Claude works on Mac and Windows, and drains a pixel battery as you use your 5-hour limit.",
   "author": {
     "name": "dhruvmorphic-eng",

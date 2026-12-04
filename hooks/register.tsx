@@ -23,6 +23,18 @@ const WORKING_WORDS = [
   'Whatchamacalliting',
   'Dilly-dallying',
   'Honking',
+  'Accomplishing',
+  'Actioning',
+  'Baking',
+  'Choreographing',
+  'Cultivating',
+  'Fermenting',
+  'Jerking',
+  'Gaslighting',
+  'Incubating',
+  'Puzzling',
+  'Quantumizing',
+  'Zigzagging',
 ]
 
 function nextWord(current: string): string {
@@ -341,7 +353,7 @@ export const register: Register = on => {
       if (!wordTimer) {
         await update($, word, w => nextWord(w))
         // a new silly word every 2.5 s while Claude works
-        wordTimer = $.clock.every(2500, () => {
+        wordTimer = $.clock.every(1700, () => {
           void update($, word, w => nextWord(w)).then(() => publish($))
         })
       }
