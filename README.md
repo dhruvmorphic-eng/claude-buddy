@@ -62,6 +62,10 @@ claude plugin uninstall pixel-buddy
 - Want different colours, words or timings? They're constants near the top of `hooks/register.tsx`.
 - The plugin is called `pixel-buddy`. Pixel Buddy is a community project, not affiliated with Anthropic.
 
+## Behind the build
+
+I used Wispr Flow to talk Claude Code through the first version, from Buddy’s little hop to the launch video. [Read how I built Pixel Buddy by voice](https://whatithink.blog/posts/pixel-buddy-built-without-a-keyboard/).
+
 ## License
 
 MIT
